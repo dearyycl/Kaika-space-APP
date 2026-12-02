@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\OrderService;
-use Illuminate\Http\Request;
-
+/**
+ * Aturan validasi bersama untuk pesanan. Self-order pelanggan HANYA lewat QRIS (PaymentController::createQris);
+ * pelanggan tunai memesan di kasir (POS), sehingga POST /api/orders publik sudah dihapus.
+ */
 class OrderController extends Controller
 {
     public static function rules(): array
@@ -16,22 +17,12 @@ class OrderController extends Controller
             'items.*.menu_id' => ['required', 'integer'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'items.*.notes' => ['nullable', 'string', 'max:200'],
+            'items.*.selected_variants' => ['nullable', 'array'],
+            'items.*.selected_variants.*' => ['integer'],
             'items.*.selected_options' => ['nullable', 'array'],
             'items.*.selected_options.*.id' => ['required', 'integer'],
-            'items.*.selected_options.*.qty' => ['nullable', 'integer', 'min:1', 'max:10'],
+            // Jumlah add-on: tidak ada batas maksimal di aplikasi; hanya pengaman teknis dari config.
+            'items.*.selected_options.*.qty' => ['nullable', 'integer', 'min:1', 'max:' . config('kaika.max_addon_qty', 9999)],
         ];
-    }
-
-    // POST /api/orders  — khusus Cash / Debit di kasir
-    public function store(Request $request, OrderService $service)
-    {
-        $data = $request->validate(array_merge(self::rules(), [
-            'payment_method' => ['required', 'in:cash,debit'],
-        ]));
-
-        $built = $service->buildLines($data['items']);
-        $order = $service->createOrder($data, $built['lines'], $built['total'], $data['payment_method'], 'pending');
-
-        return response()->json(['data' => $order->toApi()], 201);
     }
 }

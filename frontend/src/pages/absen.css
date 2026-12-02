@@ -1,0 +1,18 @@
+/* Portal absen: mobile-first, kolom tunggal, tombol besar (≥ 52px) */
+.absen-m { min-height: 100dvh; background: var(--cream); padding: 12px 14px 32px; display: grid; gap: 12px; align-content: start; max-width: 520px; margin-inline: auto; }
+.absen-m__head { display: flex; align-items: center; gap: 10px; padding: 6px 2px; }
+.absen-m__head img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }
+.absen-m__head h1 { margin: 0; font-size: 1.15rem; color: var(--maroon); }
+.absen-m__head p { margin: 0; color: var(--muted); font-size: .8rem; }
+.absen-m__clock { margin-left: auto; font-size: 1.5rem; font-weight: 800; color: var(--maroon); font-variant-numeric: tabular-nums; }
+.absen-m__card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 12px; box-shadow: var(--shadow); }
+.absen-m__card h2 { margin: 0; font-size: 1.05rem; }
+.absen-m__card .field input, .absen-m__card .field select { min-height: 50px; font-size: 1rem; width: 100%; }
+.absen-m__who { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.absen-m__hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.absen-m__hist li { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 10px; border-radius: 10px; background: var(--maroon-soft); }
+.absen-m__hist small { width: 100%; color: var(--muted); }
+.absen-m__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.absen-m__btns .btn { min-height: 56px; font-size: 1rem; justify-content: center; }
+.absen-m .cam__view { max-width: none; }
+.absen-m .btn--block { width: 100%; min-height: 54px; }

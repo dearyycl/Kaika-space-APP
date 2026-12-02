@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { BRAND_ORDER } from '../lib/format.js';
 
-export default function CategoryBar({ groups, activeId, onSelect }) {
+export default function CategoryBar({ groups, activeId, onSelect, children }) {
   const [open, setOpen] = useState(false);
   const tabsRef = useRef(null);
 
@@ -38,9 +39,11 @@ export default function CategoryBar({ groups, activeId, onSelect }) {
         </button>
       </div>
 
+      {children}
+
       {open && (
         <div className="cat-bar__dropdown">
-          {['Kaika Space', 'The Midday'].map((brand) => (
+          {BRAND_ORDER.map((brand) => (
             <div key={brand}>
               <p className="cat-bar__brand">{brand}</p>
               <div className="cat-bar__list">

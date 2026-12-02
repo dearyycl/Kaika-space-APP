@@ -19,11 +19,115 @@ export function hasOptionType(menu, type) {
   return Array.isArray(menu?.options) && menu.options.some((o) => o.type === type);
 }
 
-/** Kelompokkan menu per kategori, urut sesuai urutan kategori */
-export function groupMenusByCategory(categories = [], menus = []) {
+/** Urutan brand: minuman (Kaika Space) dulu, lalu makanan (The Midday). Brand lain di belakang. */
+export const BRAND_ORDER = ['Kaika Space', 'The Midday'];
+const brandRank = (b) => {
+  const i = BRAND_ORDER.indexOf(b);
+  return i === -1 ? (b ? BRAND_ORDER.length : -1) : i; // tanpa brand = tidak dipaksa urut
+};
+
+/** Urutkan kategori: Kaika Space dulu, lalu The Midday; di dalam brand ikut sort_order. Stabil. */
+export function sortCategories(categories = []) {
   return categories
-    .map((c) => ({ ...c, items: menus.filter((m) => m.category_id === c.id) }))
+    .map((c, idx) => ({ c, idx }))
+    .sort((a, b) => {
+      const ra = brandRank(a.c.brand);
+      const rb = brandRank(b.c.brand);
+      if (ra !== -1 && rb !== -1 && ra !== rb) return ra - rb;
+      return a.idx - b.idx;
+    })
+    .map((x) => x.c);
+}
+
+/** Filter "Most ..." yang dikelola admin lewat flag di tabel menus */
+export const TAG_FILTERS = [
+  { key: 'recommended', label: 'Most Recommended', field: 'is_recommended', icon: '★' },
+  { key: 'popular', label: 'Most Popular', field: 'is_popular', icon: '🔥' },
+  { key: 'liked', label: 'Most Liked', field: 'is_liked', icon: '♥' },
+];
+
+export const SORT_OPTIONS = [
+  { key: 'price_asc', label: 'Termurah' },
+  { key: 'price_desc', label: 'Termahal' },
+];
+
+/** Tag aktif pada sebuah menu (untuk lencana di kartu) */
+export function menuTags(menu) {
+  return TAG_FILTERS.filter((t) => menu?.[t.field]);
+}
+
+/**
+ * Terapkan filter tag + urutan harga. Harga SELALU dibaca dari data DB, tanpa pengaturan manual.
+ * view = { tag: null | 'recommended' | 'popular' | 'liked', sort: null | 'price_asc' | 'price_desc' }
+ */
+export function applyMenuView(menus = [], view = {}) {
+  const tag = TAG_FILTERS.find((t) => t.key === view.tag);
+  let out = tag ? menus.filter((m) => Boolean(m[tag.field])) : menus.slice();
+  if (view.sort === 'price_asc') out = out.sort((a, b) => Number(a.price) - Number(b.price));
+  if (view.sort === 'price_desc') out = out.sort((a, b) => Number(b.price) - Number(a.price));
+  return out;
+}
+
+/** Kelompokkan menu per kategori (minuman dulu), opsional dengan filter/urutan */
+export function groupMenusByCategory(categories = [], menus = [], view = {}) {
+  const visible = applyMenuView(menus, view);
+  return sortCategories(categories)
+    .map((c) => ({ ...c, items: visible.filter((m) => m.category_id === c.id) }))
     .filter((c) => c.items.length > 0);
+}
+
+/** Skala sumbu "rapi" untuk grafik: [0, step, 2*step, ...] sampai >= max */
+export function niceTicks(max, count = 4) {
+  const m = Number(max) || 0;
+  if (m <= 0) return [0, 1];
+  const raw = m / count;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / pow;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+  const ticks = [];
+  for (let v = 0; v < m + step; v += step) ticks.push(v);
+  return ticks;
+}
+
+/** Angka ringkas untuk sumbu: 1.500.000 -> "1,5jt", 25.000 -> "25rb" */
+export function compactRupiah(v) {
+  const n = Number(v) || 0;
+  const trim = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  if (n >= 1_000_000) return `${trim(n / 1_000_000)}jt`;
+  if (n >= 1_000) return `${trim(n / 1_000)}rb`;
+  return String(n);
+}
+
+export const METHOD_LABEL = {
+  cash: 'Tunai',
+  qris: 'QRIS',
+  qris_manual: 'QRIS Manual',
+  edc_bri: 'EDC BRI',
+  edc_mandiri: 'EDC Mandiri',
+  transfer_bca: 'Transfer BCA',
+  debit: 'Debit',
+};
+
+/** Selisih harga varian (ukuran/suhu/jenis) yang dipilih pada satu baris keranjang */
+export function variantSum(variants = []) {
+  return variants.reduce((s, v) => s + (Number(v.price) || 0), 0);
+}
+
+/** Total satu baris keranjang: (harga dasar + varian + add-on) x jumlah */
+export function linePrice(line) {
+  return lineTotal((Number(line.menu.price) || 0) + variantSum(line.variants), line.toppings || [], line.qty);
+}
+
+/** Teks opsi satu baris keranjang: varian • gula • es • add-on */
+export function lineOptionsText(line) {
+  return [
+    ...(line.variants || []).map((v) => v.name),
+    line.sugar?.name,
+    line.ice?.name,
+    ...(line.toppings || []).map((t) => `${t.name} x${t.qty}`),
+  ]
+    .filter(Boolean)
+    .join(' • ');
 }
 
 export function formatCountdown(totalSeconds) {

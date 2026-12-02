@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { formatRupiah, lineTotal } from '../lib/format.js';
+import { formatRupiah, lineTotal, variantSum } from '../lib/format.js';
 import { imageSrc } from '../lib/api.js';
 
 const byType = (menu, type) => (menu.options || []).filter((o) => o.type === type);
@@ -45,6 +45,17 @@ function RadioGroup({ title, name, options, value, onChange }) {
 
 // initial & submitLabel opsional (dipakai tab Kasir untuk mengubah item); halaman pelanggan tidak terpengaruh
 export default function CustomizeSheet({ menu, onClose, onAdd, initial = null, submitLabel = 'Add Orders' }) {
+  // Varian (ukuran/suhu/jenis): kelompok per tipe, pilih TEPAT 1 per tipe; hanya varian aktif yang dikirim server.
+  const variantGroups = useMemo(() => {
+    const g = new Map();
+    (menu.variants || []).forEach((v) => g.set(v.type, [...(g.get(v.type) || []), v]));
+    return [...g.entries()].map(([type, list]) => ({ type, list }));
+  }, [menu.variants]);
+  const [picked, setPicked] = useState(() => {
+    const init = Object.fromEntries((initial?.variants || []).map((v) => [v.type, v]));
+    variantGroups.forEach((g) => { if (!init[g.type]) init[g.type] = g.list[0]; }); // bawaan: pilihan pertama
+    return init;
+  });
   const sugars = byType(menu, 'sugar');
   const ices = byType(menu, 'ice');
   const toppingOpts = byType(menu, 'topping');
@@ -74,12 +85,13 @@ export default function CustomizeSheet({ menu, onClose, onAdd, initial = null, s
     [toppingOpts, toppingQty]
   );
 
-  const total = lineTotal(menu.price, toppings, qty);
+  const variants = variantGroups.map((g) => picked[g.type]).filter(Boolean);
+  const total = lineTotal(menu.price + variantSum(variants), toppings, qty);
   const setTop = (id, d) =>
     setToppingQty((q) => ({ ...q, [id]: Math.max(0, (q[id] || 0) + d) }));
 
   const submit = () => {
-    onAdd({ menu, qty, sugar, ice, toppings, notes });
+    onAdd({ menu, qty, variants, sugar, ice, toppings, notes });
     onClose();
   };
 
@@ -101,6 +113,28 @@ export default function CustomizeSheet({ menu, onClose, onAdd, initial = null, s
           <h3 className="sheet__title">{menu.name}</h3>
           {menu.description && <p className="sheet__desc">{menu.description}</p>}
           <p className="sheet__price">{formatRupiah(menu.price)}</p>
+
+          {variantGroups.map((g) => (
+            <section key={g.type} className="sheet__section">
+              <div className="sheet__head">
+                <h4>{g.type}</h4>
+                <span className="hint">Pilih 1</span>
+              </div>
+              <ul className="radio-list" role="radiogroup" aria-label={g.type}>
+                {g.list.map((v) => {
+                  const on = picked[g.type]?.id === v.id;
+                  return (
+                    <li key={v.id}>
+                      <button type="button" role="radio" aria-checked={on} className={`radio-row ${on ? 'is-on' : ''}`} onClick={() => setPicked((p) => ({ ...p, [g.type]: v }))}>
+                        <span>{v.name}{v.price !== 0 && <small className="hint"> {v.price > 0 ? '+' : '−'}{formatRupiah(Math.abs(v.price))}</small>}</span>
+                        <span className="radio-row__mark">{on ? <CheckIcon /> : <i className="radio-empty" />}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
 
           {sugars.length > 0 && <RadioGroup title="Sugar Level" name="sugar" options={sugars} value={sugar} onChange={setSugar} />}
           {ices.length > 0 && <RadioGroup title="Ice Level" name="ice" options={ices} value={ice} onChange={setIce} />}

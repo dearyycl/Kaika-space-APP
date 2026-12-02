@@ -1,43 +1,46 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
-import { toOrderPayload } from '../context/cartReducer.js';
+import { toOrderPayload, isValidContact } from '../context/cartReducer.js';
 import { api } from '../lib/api.js';
-import { formatRupiah, lineTotal, validateCheckout } from '../lib/format.js';
-
-const METHODS = [
-  { id: 'qris', label: 'QRIS', hint: 'Bayar dengan scan QR (batas waktu berlaku)' },
-  { id: 'cash', label: 'Cash di Kasir', hint: 'Bayar tunai setelah memesan' },
-  { id: 'debit', label: 'Debit di Kasir', hint: 'Bayar dengan kartu debit di kasir' },
-];
+import { formatRupiah, linePrice, lineOptionsText, validateCheckout } from '../lib/format.js';
 
 export default function Checkout() {
   const navigate = useNavigate();
   const { state, dispatch, total, count } = useCart();
-  const [method, setMethod] = useState('qris');
+  const [voucherInfo, setVoucherInfo] = useState(null); // { code, discount }
+  const [voucherMsg, setVoucherMsg] = useState('');
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
 
+  const checkVoucher = async () => {
+    setVoucherMsg('');
+    try {
+      const r = await api.checkVoucher(state.voucher.trim(), total);
+      setVoucherInfo((r.data ?? r));
+    } catch (err) {
+      setVoucherInfo(null);
+      setVoucherMsg(err.errors?.voucher_code?.[0] || err.message);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     const v = validateCheckout({ name: state.customerName, table: state.tableNumber, itemCount: count });
+    // Wajib salah satu: nomor HP/WA atau email (data pelanggan untuk manajemen)
+    if (!String(state.contact || '').trim()) v.contact = 'Isi nomor WhatsApp atau email.';
+    else if (!isValidContact(state.contact)) v.contact = 'Format nomor WhatsApp / email tidak valid.';
     setErrors(v);
     if (Object.keys(v).length) return;
 
     setSubmitting(true);
     setServerError('');
     try {
-      const payload = toOrderPayload(state, method);
-      if (method === 'qris') {
-        const session = await api.createQris(payload);
-        const s = session.data ?? session;
-        navigate(`/payment/${s.id}`, { state: { session: s } });
-      } else {
-        const res = await api.createOrder(payload);
-        const order = res.data ?? res;
-        navigate('/selesai', { state: { order } });
-      }
+      // Self-order HANYA QRIS. Pelanggan tunai/kartu memesan langsung di kasir.
+      const session = await api.createQris(toOrderPayload(state, 'qris'));
+      const s = session.data ?? session;
+      navigate(`/payment/${s.id}`, { state: { session: s } });
     } catch (err) {
       setServerError(err.message || 'Gagal mengirim pesanan.');
     } finally {
@@ -48,8 +51,8 @@ export default function Checkout() {
   return (
     <div className="page narrow">
       <header className="topbar">
-        <button type="button" className="icon-btn" aria-label="Kembali ke menu" onClick={() => navigate('/menu')}>←</button>
-        <div className="topbar__title"><strong>Keranjang & Pembayaran</strong></div>
+        <button type="button" className="icon-btn" aria-label="Kembali ke keranjang" onClick={() => navigate('/keranjang')}>←</button>
+        <div className="topbar__title"><strong>Pembayaran</strong></div>
       </header>
 
       <form className="checkout" onSubmit={submit} noValidate>
@@ -59,25 +62,24 @@ export default function Checkout() {
             <button type="button" className="btn btn--primary" onClick={() => navigate('/menu')}>Lihat Menu</button>
           </div>
         ) : (
-          <ul className="cart-list" aria-label="Daftar pesanan">
-            {state.items.map((i) => (
-              <li key={i.key} className="cart-item">
-                <div className="cart-item__info">
-                  <p className="cart-item__name">{i.menu.name}</p>
-                  <p className="cart-item__opts">
-                    {[i.sugar?.name, i.ice?.name, ...i.toppings.map((t) => `${t.name} x${t.qty}`)].filter(Boolean).join(' • ')}
-                  </p>
-                  {i.notes && <p className="cart-item__opts">Catatan: {i.notes}</p>}
-                  <p className="cart-item__price">{formatRupiah(lineTotal(i.menu.price, i.toppings, i.qty))}</p>
-                </div>
-                <div className="stepper">
-                  <button type="button" aria-label={`Kurangi ${i.menu.name}`} onClick={() => dispatch({ type: 'DEC', key: i.key })}>−</button>
-                  <span>{i.qty}</span>
-                  <button type="button" aria-label={`Tambah ${i.menu.name}`} onClick={() => dispatch({ type: 'INC', key: i.key })}>+</button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <section className="card" aria-label="Ringkasan pesanan">
+            <div className="card__head">
+              <h2>Ringkasan Pesanan</h2>
+              <button type="button" className="link-btn" onClick={() => navigate('/keranjang')}>Ubah di Keranjang</button>
+            </div>
+            <ul className="summary-list">
+              {state.items.map((i) => (
+                <li key={i.key} className="summary-row">
+                  <div>
+                    <p className="cart-item__name">{i.qty}× {i.menu.name}</p>
+                    <p className="cart-item__opts">{lineOptionsText(i)}</p>
+                    {i.notes && <p className="cart-item__opts">Catatan: {i.notes}</p>}
+                  </div>
+                  <strong>{formatRupiah(linePrice(i))}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {errors.cart && <p className="error" role="alert">{errors.cart}</p>}
 
@@ -111,25 +113,48 @@ export default function Checkout() {
             {state.tableLocked && <small className="hint">Terkunci sesuai QR di meja Anda.</small>}
             {errors.table && <small className="error">{errors.table}</small>}
           </label>
+          <label className="field">
+            <span>Nomor WhatsApp / Email</span>
+            <input
+              type="text"
+              inputMode="email"
+              value={state.contact}
+              maxLength={120}
+              onChange={(e) => dispatch({ type: 'SET_CUSTOMER', contact: e.target.value })}
+              aria-invalid={!!errors.contact}
+              placeholder="08xxxxxxxxxx atau nama@email.com"
+            />
+            <small className="hint">Wajib diisi salah satu. Untuk bukti pesanan &amp; promo.</small>
+            {errors.contact && <small className="error">{errors.contact}</small>}
+          </label>
+        </section>
+
+        <section className="card">
+          <h2>Kode Voucher</h2>
+          <div className="voucher-row">
+            <input
+              type="text"
+              aria-label="Kode voucher"
+              value={state.voucher}
+              maxLength={30}
+              placeholder="Opsional"
+              onChange={(e) => { dispatch({ type: 'SET_CUSTOMER', voucher: e.target.value.toUpperCase() }); setVoucherInfo(null); setVoucherMsg(''); }}
+            />
+            <button type="button" className="btn btn--ghost" disabled={!state.voucher.trim() || !count} onClick={checkVoucher}>Pakai</button>
+          </div>
+          {voucherInfo && <p className="hint" role="status">Voucher {voucherInfo.code}: potongan {formatRupiah(voucherInfo.discount)}</p>}
+          {voucherMsg && <p className="error" role="alert">{voucherMsg}</p>}
         </section>
 
         <section className="card">
           <h2>Metode Pembayaran</h2>
-          <div className="method-list" role="radiogroup" aria-label="Metode pembayaran">
-            {METHODS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={method === m.id}
-                className={`method ${method === m.id ? 'is-on' : ''}`}
-                onClick={() => setMethod(m.id)}
-              >
-                <span><strong>{m.label}</strong><small>{m.hint}</small></span>
-                <i className="radio-dot" />
-              </button>
-            ))}
+          <div className="method-list">
+            <div className="method is-on" aria-label="QRIS">
+              <span><strong>QRIS</strong><small>Scan QR untuk membayar (ada batas waktu)</small></span>
+              <i className="radio-dot" />
+            </div>
           </div>
+          <p className="hint">Ingin bayar tunai atau kartu? Silakan pesan langsung di kasir.</p>
         </section>
 
         {serverError && <p className="error" role="alert">{serverError}</p>}
@@ -137,10 +162,10 @@ export default function Checkout() {
         <div className="checkout__bar">
           <div>
             <small>Total</small>
-            <strong>{formatRupiah(total)}</strong>
+            <strong>{formatRupiah(voucherInfo ? total - voucherInfo.discount : total)}</strong>
           </div>
           <button type="submit" className="btn btn--primary btn--grow" disabled={submitting}>
-            {submitting ? 'Memproses…' : method === 'qris' ? 'Bayar dengan QRIS' : 'Kirim Pesanan'}
+            {submitting ? 'Memproses…' : 'Bayar dengan QRIS'}
           </button>
         </div>
       </form>

@@ -14,19 +14,22 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->seedAdmin();
+        $this->call(OwnerSeeder::class);   // akun Owner (hanya dibuat jika KAIKA_OWNER_PASSWORD diisi)
+        $this->call(ManagerSeeder::class); // akun Manajemen (hanya dibuat jika KAIKA_MANAGER_PASSWORD diisi)
         $options = $this->seedOptions();
         $this->seedMenu($options);
     }
 
     private function seedAdmin(): void
     {
-        User::updateOrCreate(
+        $user = User::updateOrCreate(
             ['email' => config('kaika.admin_email')],
             [
                 'name' => config('kaika.admin_name'),
                 'password' => Hash::make(env('KAIKA_ADMIN_PASSWORD', 'ganti-saya-123')),
             ]
         );
+        $user->forceFill(['role' => 'cashier'])->save();
     }
 
     /** @return array<string, \Illuminate\Support\Collection> */

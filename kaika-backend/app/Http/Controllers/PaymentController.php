@@ -13,17 +13,30 @@ class PaymentController extends Controller
     {
         $data = $request->validate(array_merge(OrderController::rules(), [
             'payment_method' => ['required', 'in:qris'],
+            // Wajib salah satu: nomor WA/HP atau email
+            'customer_phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{8,20}$/', 'required_without:customer_email'],
+            'customer_email' => ['nullable', 'email', 'max:120', 'required_without:customer_phone'],
+            'voucher_code' => ['nullable', 'string', 'max:30'],
+        ], [
+            'customer_phone.required_without' => 'Isi nomor WhatsApp atau email.',
+            'customer_email.required_without' => 'Isi nomor WhatsApp atau email.',
         ]));
 
         $built = $service->buildLines($data['items']);
+        [$voucher, $discount] = app(\App\Services\VoucherService::class)->apply($data['voucher_code'] ?? null, $built['total']);
 
         $session = PaymentSession::create([
-            'amount' => $built['total'],
+            'amount' => $built['total'] - $discount,
             'status' => 'waiting',
             'expires_at' => now()->addMinutes(config('kaika.qris_ttl_minutes')),
             'payload' => [
-                'customer' => ['customer_name' => $data['customer_name'], 'table_number' => $data['table_number']],
+                'customer' => [
+                    'customer_name' => $data['customer_name'], 'table_number' => $data['table_number'],
+                    'customer_phone' => \App\Models\Customer::normalizePhone($data['customer_phone'] ?? null),
+                    'customer_email' => isset($data['customer_email']) ? strtolower(trim($data['customer_email'])) : null,
+                ],
                 'lines' => $built['lines'],
+                'meta' => ['discount_amount' => $discount, 'voucher_code' => $voucher?->code],
             ],
         ]);
 

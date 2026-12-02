@@ -88,13 +88,46 @@ class OrderServiceTest extends TestCase
         $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 1, 'selected_options' => [['id' => $a->id], ['id' => $b->id]]]]);
     }
 
-    public function test_qty_topping_di_luar_batas_ditolak(): void
+    public function test_qty_addon_tanpa_batas_10_tetapi_nol_dan_meluap_ditolak(): void
+    {
+        $menu = $this->makeMenu(['price' => 30000]);
+        $t = $this->makeOption('topping', 'Sambel', 3000);
+        $menu->options()->attach($t->id);
+
+        // 12 (dan 11) sekarang SAH: batas maksimal 10 sudah dihapus
+        $r = $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 1, 'selected_options' => [['id' => $t->id, 'qty' => 12]]]]);
+        $this->assertSame(30000 + 12 * 3000, $r['total']);
+        $this->assertSame(12, $r['lines'][0]['selected_options'][0]['qty']);
+
+        // nol dan angka di atas pengaman teknis (9999) tetap ditolak
+        foreach ([0, 10000] as $bad) {
+            try {
+                $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 1, 'selected_options' => [['id' => $t->id, 'qty' => $bad]]]]);
+                $this->fail("qty add-on $bad seharusnya ditolak");
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('items.0.selected_options', $e->errors());
+            }
+        }
+    }
+
+    public function test_hpp_menu_disimpan_sebagai_snapshot_di_baris_pesanan(): void
+    {
+        $menu = $this->makeMenu(['price' => 30000, 'cost_price' => 12000]);
+        $r = $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 2]]);
+        $this->assertSame(12000, $r['lines'][0]['unit_cost']);
+
+        $menu->update(['cost_price' => 99999]); // perubahan HPP kemudian tidak mengubah snapshot
+        $order = $this->svc()->createOrder(['customer_name' => 'A', 'table_number' => '1'], $r['lines'], $r['total'], 'cash', 'paid');
+        $this->assertSame(12000, $order->items->first()->unit_cost);
+    }
+
+    public function test_qty_addon_nol_ditolak(): void
     {
         $menu = $this->makeMenu();
         $t = $this->makeOption('topping', 'Mayo', 3000);
         $menu->options()->attach($t->id);
         $this->expectException(ValidationException::class);
-        $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 1, 'selected_options' => [['id' => $t->id, 'qty' => 11]]]]);
+        $this->svc()->buildLines([['menu_id' => $menu->id, 'quantity' => 1, 'selected_options' => [['id' => $t->id, 'qty' => 0]]]]);
     }
 
     public function test_catatan_dipangkas_200_karakter(): void

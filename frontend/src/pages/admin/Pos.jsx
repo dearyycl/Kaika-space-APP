@@ -1,26 +1,29 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { api, imageSrc } from '../../lib/api.js';
 import { cartReducer, initialCart, cartCount, cartTotal, toOrderPayload } from '../../context/cartReducer.js';
-import { formatRupiah, groupMenusByCategory, lineTotal } from '../../lib/format.js';
+import { formatRupiah, groupMenusByCategory, linePrice, lineOptionsText } from '../../lib/format.js';
 import CustomizeSheet from '../../components/CustomizeSheet.jsx';
+import MenuFilters from '../../components/MenuFilters.jsx';
+import { getAutoPrint, printReceipt } from '../../lib/receipt.js';
+import { printOrderTickets, stationsForOrder, STATION_LABEL } from '../../lib/print.js';
+import PayModal from './PayModal.jsx';
 import './pos.css';
 
-const METHODS = [
-  { id: 'cash', label: 'Tunai' },
-  { id: 'qris', label: 'QRIS' },
-  { id: 'debit', label: 'Debit' },
-];
-
-export default function Pos({ onUnauthorized, onGoOrders }) {
+export default function Pos({ onUnauthorized, onGoOrders, onGoShift }) {
   const [menus, setMenus] = useState([]);
   const [cats, setCats] = useState([]);
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const [cat, setCat] = useState('all');
   const [q, setQ] = useState('');
+  const [view, setView] = useState({ tag: null, sort: null }); // filter Most* + urutan harga (sama dengan sisi pelanggan)
   const [sheet, setSheet] = useState(null); // { menu, line? } line = item keranjang yang sedang diubah
   const [cart, dispatch] = useReducer(cartReducer, initialCart); // keranjang kasir terpisah dari keranjang pelanggan
-  const [method, setMethod] = useState('cash');
-  const [busy, setBusy] = useState(false);
+  const [serviceType, setServiceType] = useState('dine_in'); // dine_in | take_away
+  const [guests, setGuests] = useState('');
+  const [payOpen, setPayOpen] = useState(false);
+  const [shift, setShift] = useState(undefined); // undefined = memuat, null = belum ada shift
+  const [voucher, setVoucher] = useState(null); // { code, discount }
+  const [voucherMsg, setVoucherMsg] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState(null);
   const [showCart, setShowCart] = useState(false); // panel pesanan di layar kecil
@@ -41,6 +44,10 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    api.shiftCurrent().then((r) => setShift((r && typeof r === 'object' && 'data' in r ? r.data : r) || null)).catch((e) => { if (e.status === 401) onUnauthorized?.(); else setShift(null); });
+  }, [onUnauthorized, payOpen]);
+
   // Banner sukses hilang sendiri
   useEffect(() => {
     if (!done) return undefined;
@@ -53,9 +60,9 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
   const groups = useMemo(() => {
     const term = q.trim().toLowerCase();
     const filtered = term ? menus.filter((m) => m.name.toLowerCase().includes(term)) : menus;
-    const g = groupMenusByCategory(cats, filtered);
+    const g = groupMenusByCategory(cats, filtered, view); // minuman Kaika Space dulu, lalu The Midday
     return cat === 'all' ? g : g.filter((x) => x.id === cat);
-  }, [cats, menus, cat, q]);
+  }, [cats, menus, cat, q, view]);
 
   const count = cartCount(cart);
   const total = cartTotal(cart);
@@ -65,42 +72,64 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
     dispatch({ type: 'ADD', line });
   };
 
-  const submit = async () => {
-    if (!count || busy) return;
-    setBusy(true);
-    setError('');
+  const discount = voucher?.discount || 0;
+  const payable = Math.max(0, total - discount);
+
+  const checkVoucher = async () => {
+    setVoucherMsg('');
     try {
-      const payload = toOrderPayload(cart, method);
-      payload.customer_name = payload.customer_name || null; // kosong -> server isi "Pelanggan"
-      payload.table_number = payload.table_number || null; // kosong -> server isi "Take Away"
-      const r = await api.posOrder(payload);
-      setDone(r.data ?? r);
-      dispatch({ type: 'RESET' });
-      setMethod('cash');
-      setShowCart(false);
+      const r = await api.checkVoucher(cart.voucher.trim(), total);
+      setVoucher((r.data ?? r));
     } catch (e) {
-      if (e.status === 401) onUnauthorized?.();
-      else setError(e.message || 'Gagal membuat pesanan.');
-    } finally {
-      setBusy(false);
+      setVoucher(null);
+      setVoucherMsg(e.errors?.voucher_code?.[0] || e.message);
     }
   };
 
-  const optionsText = (i) =>
-    [i.sugar?.name, i.ice?.name, ...i.toppings.map((t) => `${t.name} x${t.qty}`)].filter(Boolean).join(' • ');
+  // Payload tanpa pembayaran; PayModal menambahkan payments / membuat sesi QRIS.
+  const orderBody = useMemo(() => {
+    const p = toOrderPayload(cart, 'cash');
+    delete p.payment_method;
+    p.customer_name = p.customer_name || null; // kosong -> server isi "Pelanggan"
+    p.table_number = serviceType === 'take_away' ? null : p.table_number || null;
+    p.service_type = serviceType;
+    p.guests = Number(guests) > 0 ? Number(guests) : null;
+    if (voucher) p.voucher_code = voucher.code;
+    return p;
+  }, [cart, serviceType, guests, voucher]);
+
+  // Pembayaran berhasil -> CETAK OTOMATIS: Kitchen / Bar sesuai isi pesanan + struk pelanggan
+  const handlePaid = (created) => {
+    setPayOpen(false);
+    setDone(created);
+    if (created?.items?.length && getAutoPrint()) printOrderTickets(created, { customer: true });
+    dispatch({ type: 'RESET' });
+    setVoucher(null);
+    setGuests('');
+    setShowCart(false);
+  };
+
+  const optionsText = lineOptionsText;
 
   return (
     <section className="pos" aria-label="Kasir">
       {done && (
         <div className="pos__done" role="status">
           <span>
-            <strong>Pesanan berhasil dibuat!</strong> {done.order_number} • {formatRupiah(done.total_amount)} • Lunas
+            <strong>Pembayaran berhasil!</strong> {done.order_number} • {formatRupiah(done.total_amount)} • Lunas{stationsForOrder(done).length > 0 && <> • Dicetak: {stationsForOrder(done).map((x) => STATION_LABEL[x]).join(' + ')}</>}
           </span>
-          {onGoOrders && (
-            <button type="button" className="btn btn--ghost" onClick={onGoOrders}>
-              Lihat di Pesanan Live
-            </button>
-          )}
+          <span className="pos__done-actions">
+            {done.items?.length > 0 && (
+              <button type="button" className="btn btn--ghost" onClick={() => printReceipt(done)}>
+                Cetak Struk Pelanggan
+              </button>
+            )}
+            {onGoOrders && (
+              <button type="button" className="btn btn--ghost" onClick={onGoOrders}>
+                Lihat di Pesanan Live
+              </button>
+            )}
+          </span>
         </div>
       )}
 
@@ -114,6 +143,8 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+
+        <MenuFilters view={view} onChange={setView} className="filters--pos" resetLabel="Reset filter" />
 
         {status === 'loading' && <p className="hint" aria-busy="true">Memuat menu…</p>}
         {status === 'error' && (
@@ -195,15 +226,33 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
               onChange={(e) => dispatch({ type: 'SET_CUSTOMER', name: e.target.value })}
             />
           </label>
+          <div className="seg" role="radiogroup" aria-label="Jenis layanan">
+            {[['dine_in', 'Dine In'], ['take_away', 'Take Away']].map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={serviceType === id} className={`pill ${serviceType === id ? 'is-active' : ''}`} onClick={() => setServiceType(id)}>{label}</button>
+            ))}
+          </div>
+          {serviceType === 'dine_in' && (
+            <div className="pos__row2">
+              <label className="field">
+                <span>No. meja</span>
+                <input value={cart.tableNumber} maxLength={10} placeholder="Kosong = Take Away" onChange={(e) => dispatch({ type: 'SET_CUSTOMER', table: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>Jumlah tamu</span>
+                <input inputMode="numeric" value={guests} maxLength={2} placeholder="Opsional" onChange={(e) => setGuests(e.target.value.replace(/\D/g, ''))} />
+              </label>
+            </div>
+          )}
           <label className="field">
-            <span>No. meja</span>
-            <input
-              value={cart.tableNumber}
-              maxLength={10}
-              placeholder="Kosong = Take Away"
-              onChange={(e) => dispatch({ type: 'SET_CUSTOMER', table: e.target.value })}
-            />
+            <span>WA / Email pelanggan</span>
+            <input value={cart.contact} maxLength={120} placeholder="Opsional (masuk Data Pelanggan)" onChange={(e) => dispatch({ type: 'SET_CUSTOMER', contact: e.target.value })} />
           </label>
+          <div className="voucher-row">
+            <input aria-label="Kode voucher" value={cart.voucher} maxLength={30} placeholder="Kode voucher" onChange={(e) => { dispatch({ type: 'SET_CUSTOMER', voucher: e.target.value.toUpperCase() }); setVoucher(null); setVoucherMsg(''); }} />
+            <button type="button" className="btn btn--ghost" disabled={!cart.voucher.trim() || !count} onClick={checkVoucher}>Pakai</button>
+          </div>
+          {voucher && <p className="hint" role="status">Voucher {voucher.code}: -{formatRupiah(voucher.discount)}</p>}
+          {voucherMsg && <p className="error" role="alert">{voucherMsg}</p>}
         </div>
 
         <ul className="pos__lines" aria-label="Item pesanan">
@@ -214,7 +263,7 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
                 <p className="pos-line__name">{i.menu.name}</p>
                 {optionsText(i) && <p className="hint">{optionsText(i)}</p>}
                 {i.notes && <p className="hint">Catatan: {i.notes}</p>}
-                <p className="pos-line__price">{formatRupiah(lineTotal(i.menu.price, i.toppings, i.qty))}</p>
+                <p className="pos-line__price">{formatRupiah(linePrice(i))}</p>
                 <button type="button" className="pos-line__edit" aria-label={`Ubah ${i.menu.name}`} onClick={() => setSheet({ menu: i.menu, line: i })}>
                   Ubah opsi / catatan
                 </button>
@@ -232,37 +281,24 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
         </ul>
 
         <footer className="pos__foot">
-          <div className="pos__methods" role="radiogroup" aria-label="Metode pembayaran">
-            {METHODS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={method === m.id}
-                className={`pos__method ${method === m.id ? 'is-on' : ''}`}
-                onClick={() => setMethod(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          {method !== 'cash' && (
-            <p className="hint">Pastikan pembayaran {method === 'qris' ? 'QRIS' : 'debit'} sudah diterima sebelum menyelesaikan pesanan.</p>
-          )}
-
           <div className="pos__total">
-            <span>Total</span>
-            <strong data-testid="pos-total">{formatRupiah(total)}</strong>
+            <span>Total{discount > 0 ? ` (diskon ${formatRupiah(discount)})` : ''}</span>
+            <strong data-testid="pos-total">{formatRupiah(payable)}</strong>
           </div>
 
+          {shift === null && (
+            <p className="error" role="alert">
+              Belum ada shift berjalan. <button type="button" className="link-btn" onClick={onGoShift}>Mulai shift (kas awal Rp 300.000)</button>
+            </p>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
 
           <div className="pos__actions">
-            <button type="button" className="btn btn--ghost" disabled={busy || (!count && !cart.customerName && !cart.tableNumber)} onClick={() => { dispatch({ type: 'RESET' }); setError(''); }}>
+            <button type="button" className="btn btn--ghost" disabled={!count && !cart.customerName && !cart.tableNumber} onClick={() => { dispatch({ type: 'RESET' }); setVoucher(null); setError(''); }}>
               Batal
             </button>
-            <button type="button" className="btn btn--primary btn--grow" disabled={!count || busy} onClick={submit}>
-              {busy ? 'Memproses…' : 'Selesaikan Pesanan'}
+            <button type="button" className="btn btn--primary btn--grow" disabled={!count || shift === null} onClick={() => setPayOpen(true)}>
+              Bayar
             </button>
           </div>
         </footer>
@@ -276,6 +312,10 @@ export default function Pos({ onUnauthorized, onGoOrders }) {
             <span>{formatRupiah(total)}</span>
           </button>
         </div>
+      )}
+
+      {payOpen && (
+        <PayModal total={payable} orderBody={orderBody} onPaid={handlePaid} onClose={() => setPayOpen(false)} onUnauthorized={onUnauthorized} />
       )}
 
       {sheet && (

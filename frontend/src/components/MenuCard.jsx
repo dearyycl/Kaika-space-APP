@@ -1,4 +1,4 @@
-import { formatRupiah } from '../lib/format.js';
+import { formatRupiah, menuTags } from '../lib/format.js';
 import { imageSrc } from '../lib/api.js';
 
 export default function MenuCard({ menu, onOpen }) {
@@ -20,6 +20,13 @@ export default function MenuCard({ menu, onOpen }) {
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && handleOpen()}
     >
       <div className="menu-card__body">
+        {menuTags(menu).length > 0 && (
+          <ul className="tag-badges" aria-label="Label menu">
+            {menuTags(menu).map((t) => (
+              <li key={t.key} className={`tag-badge tag-badge--${t.key}`}>{t.icon} {t.label.replace('Most ', '')}</li>
+            ))}
+          </ul>
+        )}
         <h3 className="menu-card__name">{menu.name}</h3>
         {menu.description && <p className="menu-card__desc">{menu.description}</p>}
         <p className="menu-card__price">{formatRupiah(menu.price)}</p>

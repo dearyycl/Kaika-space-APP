@@ -1,0 +1,71 @@
+/* Laporan Keuangan — memakai variabel warna dari styles.css */
+.reports { display: grid; gap: 16px; }
+.report-filter { display: grid; gap: 10px; }
+.report-card { display: grid; gap: 12px; max-width: none; }
+.report-card h3, .podium h4 { margin: 0; }
+
+/* Kartu pendapatan per metode (gaya "dompet") */
+.wallets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.wallet {
+  position: relative; overflow: hidden; display: grid; gap: 4px; padding: 16px 18px; border-radius: 16px; color: #fff;
+  box-shadow: 0 4px 14px rgba(40, 10, 8, .18);
+}
+.wallet::after { content: ""; position: absolute; right: -28px; bottom: -34px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+.wallet span { font-weight: 600; font-size: .9rem; opacity: .95; }
+.wallet strong { font-size: 1.45rem; line-height: 1.2; }
+.wallet small { opacity: .92; font-size: .76rem; }
+.wallet--total { background: linear-gradient(135deg, #7a1410, #4a0b09); }
+.wallet--cash { background: linear-gradient(135deg, #c2412d, #a02a1a); }
+.wallet--qris { background: linear-gradient(135deg, #3b5bdb, #2a43b0); }
+.wallet--debit { background: linear-gradient(135deg, #218c5b, #17683f); }
+
+/* Kartu angka */
+.stat-grid--4 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.stat em { display: block; font-style: normal; font-size: .76rem; color: var(--muted); margin-top: 2px; }
+.stat--good strong { color: #14633a; }
+.stat--bad strong { color: var(--red); }
+.notice--warn { background: #fff8e1; border: 1px solid #f1d98a; color: #6b5200; padding: 10px 14px; border-radius: 12px; }
+.formula { margin: 0; padding: 12px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--line); display: grid; gap: 6px; font-size: .9rem; }
+
+/* Grafik */
+.chart { margin: 0; display: grid; gap: 8px; }
+.chart__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.chart__title { font-weight: 800; color: var(--ink); }
+.chart__plot { position: relative; }
+.chart__plot svg { width: 100%; height: auto; display: block; }
+.chart__grid { stroke: var(--line); stroke-width: 1; }
+.chart__base { stroke: #c9bbb8; stroke-width: 1; }
+.chart__tick { fill: var(--muted); font-size: 11px; }
+.chart__bar { fill: var(--maroon); transition: opacity .15s; }
+.chart__bar.is-active { fill: var(--maroon-dark); }
+.chart__plot svg rect:focus-visible { outline: none; stroke: var(--maroon); stroke-width: 2; }
+.chart__tip {
+  position: absolute; top: 4px; transform: translateX(-50%); display: grid; gap: 1px; padding: 6px 10px; border-radius: 10px;
+  background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); font-size: .8rem; pointer-events: none; white-space: nowrap;
+}
+.chart__tip span { font-weight: 800; color: var(--maroon); }
+.chart__tip small { color: var(--muted); }
+.chart__empty { padding: 28px 0; text-align: center; }
+.chart__table { max-height: 300px; overflow-y: auto; }
+
+/* Penjualan tertinggi */
+.podiums { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.podium { display: grid; gap: 6px; align-content: start; }
+.podium h4 { font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.podium__first { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--maroon); color: #fff; }
+.podium__rank { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, .2); font-weight: 800; }
+.podium__name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.podium__first strong { font-size: 1.05rem; white-space: nowrap; }
+.podium__rest { margin: 0; padding: 0 0 0 22px; display: grid; gap: 4px; color: var(--muted); font-size: .88rem; }
+.podium__rest li span:last-child { float: right; font-weight: 700; color: var(--ink); }
+
+.two-col { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.expense-form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+
+@media (max-width: 480px) {
+  .two-col { grid-template-columns: minmax(0, 1fr); }
+  .wallet strong { font-size: 1.25rem; }
+}
+@media (prefers-color-scheme: dark) {
+  .chart__tip { background: #2a1b19; color: #fff; }
+}
