@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/api.js';
-import { formatCountdown, formatRupiah } from '../lib/format.js';
+import { expiryDeadline, formatCountdown, formatRupiah } from '../lib/format.js';
 import { useCart } from '../context/CartContext.jsx';
 
 const POLL_MS = 3000;
@@ -38,7 +38,7 @@ export default function Payment() {
   // Hitung mundur
   useEffect(() => {
     if (!session?.expires_at || phase !== 'waiting') return;
-    const end = new Date(session.expires_at).getTime();
+    const end = expiryDeadline(session);
     const tick = () => {
       const s = Math.ceil((end - Date.now()) / 1000);
       setLeft(s);

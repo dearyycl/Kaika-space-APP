@@ -75,7 +75,7 @@ return new class extends Migration
             $t->enum('status', ['waiting', 'paid', 'expired', 'failed'])->default('waiting');
             $t->string('qr_payload')->nullable();
             $t->json('payload');                      // data pesanan yang divalidasi
-            $t->timestamp('expires_at');
+            $t->dateTime('expires_at');            // DATETIME (bukan TIMESTAMP): hindari ON UPDATE otomatis MySQL & konversi zona waktu sesi
             $t->timestamp('paid_at')->nullable();
             $t->foreignId('order_id')->nullable()->constrained()->nullOnDelete();
             $t->timestamps();

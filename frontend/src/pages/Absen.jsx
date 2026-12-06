@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import { BUSINESS_TZ } from '../lib/format.js';
 import CameraCapture from '../components/CameraCapture.jsx';
 import './absen.css';
 
@@ -8,7 +9,7 @@ const read = () => { try { return localStorage.getItem(KEY) || ''; } catch { ret
 const write = (v) => { try { localStorage.setItem(KEY, v); } catch { /* penyimpanan diblokir */ } };
 const STATUS = { belum: 'Belum absen hari ini', masuk: 'Sedang bekerja', pulang: 'Sudah pulang' };
 const errText = (e) => (e.errors ? Object.values(e.errors).flat().join(' ') : e.message);
-const nowClock = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+const nowClock = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: BUSINESS_TZ });
 
 /**
  * Portal Absen Karyawan (mobile-first, dibuka dari HP masing-masing: kaika.../absen).

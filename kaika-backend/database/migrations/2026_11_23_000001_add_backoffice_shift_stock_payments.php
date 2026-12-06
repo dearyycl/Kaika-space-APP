@@ -22,7 +22,7 @@ return new class extends Migration
         Schema::create('shifts', function (Blueprint $t) {
             $t->id();
             $t->string('cashier_name', 80);
-            $t->timestamp('opened_at');
+            $t->dateTime('opened_at');
             $t->timestamp('closed_at')->nullable();
             $t->unsignedInteger('opening_cash')->default(300000);
             $t->unsignedInteger('counted_cash')->nullable(); // uang di laci yang dihitung saat tutup shift
@@ -115,7 +115,7 @@ return new class extends Migration
             $t->unsignedBigInteger('order_id')->nullable();
             $t->unsignedBigInteger('purchase_id')->nullable();
             $t->string('note', 200)->nullable();
-            $t->timestamp('occurred_at');
+            $t->dateTime('occurred_at');
             $t->timestamps();
             $t->index('occurred_at');
         });
@@ -128,7 +128,7 @@ return new class extends Migration
             $t->string('uom', 12);
             $t->string('note', 200)->nullable();
             $t->string('user_name', 80)->nullable();
-            $t->timestamp('used_at');
+            $t->dateTime('used_at');
             $t->timestamps();
             $t->index('used_at');
         });

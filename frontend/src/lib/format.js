@@ -130,6 +130,20 @@ export function lineOptionsText(line) {
     .join(' • ');
 }
 
+/**
+ * Waktu habis sesi (ms epoch) untuk countdown. Utamakan `expires_in` (sisa detik dari server) sehingga
+ * tidak bergantung pada zona waktu server/jam perangkat; jatuh ke `expires_at` bila tidak ada.
+ */
+export function expiryDeadline(session, now = Date.now()) {
+  if (session && Number.isFinite(Number(session.expires_in)) && session.expires_in !== null && session.expires_in !== '') {
+    return now + Number(session.expires_in) * 1000;
+  }
+  return new Date(session?.expires_at).getTime();
+}
+
+/** Zona waktu bisnis untuk jam yang ditampilkan di UI (WITA, Makassar). */
+export const BUSINESS_TZ = 'Asia/Makassar';
+
 export function formatCountdown(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds));
   const mm = String(Math.floor(s / 60)).padStart(2, '0');

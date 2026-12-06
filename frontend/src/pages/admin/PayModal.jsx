@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
-import { formatCountdown, formatRupiah } from '../../lib/format.js';
+import { expiryDeadline, formatCountdown, formatRupiah } from '../../lib/format.js';
 import { POS_METHODS, buildPayments, cashChange, methodLabel, splitDual } from '../../lib/payments.js';
 import { Modal, num } from './ui.jsx';
 
@@ -31,7 +31,8 @@ export default function PayModal({ total, orderBody, onPaid, onClose, onUnauthor
   // Hitung mundur sesi QRIS
   useEffect(() => {
     if (!qris || qris.status !== 'waiting') return undefined;
-    const tick = () => setLeft(Math.max(0, Math.floor((new Date(qris.expires_at).getTime() - Date.now()) / 1000)));
+    const end = expiryDeadline(qris);
+    const tick = () => setLeft(Math.max(0, Math.floor((end - Date.now()) / 1000)));
     tick();
     timer.current = setInterval(tick, 1000);
     return () => clearInterval(timer.current);

@@ -222,3 +222,20 @@ describe('presetRange', () => {
   it('bulan lalu', () => expect(presetRange('lastmonth', now)).toEqual({ from: '2026-10-01', to: '2026-10-31' }));
   it('semua = tanpa batas', () => expect(presetRange('all', now)).toEqual({ from: '', to: '' }));
 });
+
+/* ===== Countdown QRIS: kebal zona waktu ===== */
+import { expiryDeadline } from '../lib/format.js';
+describe('expiryDeadline', () => {
+  it('memakai expires_in (sisa detik server) bila ada', () => {
+    expect(expiryDeadline({ expires_in: 300, expires_at: '2000-01-01T00:00:00Z' }, 1000)).toBe(1000 + 300000);
+  });
+  it('expires_in 0 berarti habis sekarang (bukan jatuh ke expires_at)', () => {
+    expect(expiryDeadline({ expires_in: 0, expires_at: '2999-01-01T00:00:00Z' }, 5000)).toBe(5000);
+  });
+  it('jatuh ke expires_at jika expires_in tidak ada', () => {
+    expect(expiryDeadline({ expires_at: '2026-12-04T23:05:00+08:00' })).toBe(Date.parse('2026-12-04T15:05:00Z'));
+  });
+  it('offset +08:00 dan Z menghasilkan instan yang sama', () => {
+    expect(expiryDeadline({ expires_at: '2026-12-04T23:05:00+08:00' })).toBe(expiryDeadline({ expires_at: '2026-12-04T15:05:00Z' }));
+  });
+});

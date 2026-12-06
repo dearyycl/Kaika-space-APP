@@ -101,6 +101,8 @@ class PaymentController extends Controller
             'amount' => $s->amount,
             'qr_payload' => $s->qr_payload,
             'expires_at' => $s->expires_at->toIso8601String(),
+            // Sisa detik menurut jam SERVER: dipakai countdown di browser agar kebal beda zona waktu/jam perangkat.
+            'expires_in' => max(0, $s->expires_at->getTimestamp() - now()->getTimestamp()),
             'order_id' => $s->order_id,
             'order_number' => $s->order_id ? 'KM-' . str_pad((string) $s->order_id, 4, '0', STR_PAD_LEFT) : null,
         ];
