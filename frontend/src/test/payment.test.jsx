@@ -16,13 +16,14 @@ const mount = (session) =>
           <Route path="/payment/:id" element={<Payment />} />
           <Route path="/menu" element={<p>HALAMAN MENU</p>} />
           <Route path="/selesai" element={<p>SELESAI</p>} />
+          <Route path="/pesanan" element={<p>PANTAU</p>} />
         </Routes>
       </CartProvider>
     </MemoryRouter>
   );
 
 describe('Payment QRIS — aturan timeout/gagal', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
 
   it('menampilkan QR dan countdown saat menunggu', () => {
@@ -58,7 +59,15 @@ describe('Payment QRIS — aturan timeout/gagal', () => {
     expect(screen.getByText('HALAMAN MENU')).toBeInTheDocument();
   });
 
-  it('status paid -> pindah ke halaman selesai', async () => {
+  it('status paid + kode pantau -> simpan ke daftar pantauan dan buka /pesanan', async () => {
+    vi.spyOn(api, 'getPayment').mockResolvedValue({ status: 'paid', order_id: 3, order_number: 'KM-0003' });
+    mount({ id: 9, qr_payload: 'KAIKA-9', amount: 40000, tracking_code: 'AbCdEfGhIjKlMnOpQrSt', expires_at: new Date(Date.now() + 300000).toISOString() });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3100); });
+    expect(screen.getByText('PANTAU')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('kaika.track.v1')).active).toBe('AbCdEfGhIjKlMnOpQrSt');
+  });
+
+  it('status paid tanpa kode pantau -> tetap ke halaman selesai (perilaku lama)', async () => {
     vi.spyOn(api, 'getPayment').mockResolvedValue({ status: 'paid', order_id: 3, order_number: 'KM-0003' });
     mount({ id: 9, qr_payload: 'KAIKA-9', amount: 40000, expires_at: new Date(Date.now() + 300000).toISOString() });
     await act(async () => { await vi.advanceTimersByTimeAsync(3100); });

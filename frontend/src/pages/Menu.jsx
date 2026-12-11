@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { formatRupiah, groupMenusByCategory } from '../lib/format.js';
 import { useCart } from '../context/CartContext.jsx';
+import { loadTracking } from '../lib/tracking.js';
 import MenuFilters from '../components/MenuFilters.jsx';
 import CategoryBar from '../components/CategoryBar.jsx';
 import MenuCard from '../components/MenuCard.jsx';
@@ -84,6 +85,7 @@ export default function Menu() {
           <strong>Kaika Space x The Midday</strong>
           <span>Pesan dari meja Anda</span>
         </div>
+        <TrackLink navigate={navigate} />
       </header>
 
       {status === 'ready' && (
@@ -150,5 +152,16 @@ export default function Menu() {
         />
       )}
     </div>
+  );
+}
+
+/** Pintasan ke Pantau Pesanan; tampil hanya bila perangkat ini punya pesanan terpantau. */
+function TrackLink({ navigate }) {
+  const [n] = useState(() => loadTracking().items.length);
+  if (!n) return null;
+  return (
+    <button type="button" className="btn btn--ghost topbar__action track-link" onClick={() => navigate('/pesanan')} aria-label={`Pantau pesanan, ${n} pesanan`}>
+      Pantau Pesanan <span className="track-link__badge">{n}</span>
+    </button>
   );
 }

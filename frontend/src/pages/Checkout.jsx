@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext.jsx';
 import { toOrderPayload, isValidContact } from '../context/cartReducer.js';
 import { api } from '../lib/api.js';
+import { trackNewOrder } from '../lib/tracking.js';
 import { formatRupiah, linePrice, lineOptionsText, validateCheckout } from '../lib/format.js';
 
 export default function Checkout() {
@@ -40,6 +41,8 @@ export default function Checkout() {
       // Self-order HANYA QRIS. Pelanggan tunai/kartu memesan langsung di kasir.
       const session = await api.createQris(toOrderPayload(state, 'qris'));
       const s = session.data ?? session;
+      // simpan ke daftar pantauan segera (sebelum bayar) agar tidak hilang bila halaman di-refresh
+      if (s.tracking_code) trackNewOrder({ code: s.tracking_code, sessionId: s.id, table: state.tableNumber });
       navigate(`/payment/${s.id}`, { state: { session: s } });
     } catch (err) {
       setServerError(err.message || 'Gagal mengirim pesanan.');

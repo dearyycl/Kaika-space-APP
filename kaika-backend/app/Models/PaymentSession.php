@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PaymentSession extends Model
 {
-    protected $fillable = ['amount', 'status', 'qr_payload', 'payload', 'expires_at', 'paid_at', 'order_id'];
+    protected $fillable = ['amount', 'status', 'qr_payload', 'payload', 'expires_at', 'paid_at', 'order_id', 'tracking_code'];
 
     protected $casts = [
         'payload' => 'array',

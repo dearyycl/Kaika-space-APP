@@ -265,6 +265,9 @@ class OrderService
 
             $data = $session->payload;
             $order = $this->createOrder($data['customer'], $data['lines'], $session->amount, 'qris', 'paid', $data['meta'] ?? [], [['method' => 'qris', 'amount' => $session->amount]]);
+            if ($session->tracking_code) {
+                $order->forceFill(['tracking_code' => $session->tracking_code])->save();
+            }
             $session->update(['status' => 'paid', 'paid_at' => now(), 'order_id' => $order->id]);
 
             return $order;

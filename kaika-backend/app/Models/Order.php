@@ -11,7 +11,7 @@ class Order extends Model
         'customer_name', 'table_number', 'total_amount', 'payment_method',
         'status', 'kitchen_status', 'paid_at',
         'service_type', 'guests', 'cashier_name', 'kitchen_sent_at', 'shift_id', 'stock_deducted_at',
-        'customer_phone', 'customer_email', 'discount_amount', 'voucher_code', 'cancelled_at', 'refunded_amount',
+        'customer_phone', 'customer_email', 'discount_amount', 'voucher_code', 'cancelled_at', 'refunded_amount', 'tracking_code',
     ];
 
     protected $casts = [

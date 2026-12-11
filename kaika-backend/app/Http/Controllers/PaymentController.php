@@ -28,6 +28,7 @@ class PaymentController extends Controller
         $session = PaymentSession::create([
             'amount' => $built['total'] - $discount,
             'status' => 'waiting',
+            'tracking_code' => \Illuminate\Support\Str::random(20), // kode pantau acak; dipindah ke order saat lunas
             'expires_at' => now()->addMinutes(config('kaika.qris_ttl_minutes')),
             'payload' => [
                 'customer' => [
@@ -43,7 +44,8 @@ class PaymentController extends Controller
         // GANTI dengan QR string asli dari payment gateway (Midtrans/Xendit/dll.)
         $session->update(['qr_payload' => "KAIKA-QRIS|{$session->id}|{$session->amount}"]);
 
-        return response()->json(['data' => $this->present($session)], 201);
+        // tracking_code hanya diberikan di respons pembuatan ini (tidak di GET /payments/{id} yang id-nya berurutan)
+        return response()->json(['data' => $this->present($session) + ['tracking_code' => $session->tracking_code]], 201);
     }
 
     // GET /api/payments/{id}

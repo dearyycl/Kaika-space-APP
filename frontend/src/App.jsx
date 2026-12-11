@@ -5,6 +5,7 @@ import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
 import Payment from './pages/Payment.jsx';
 import Done from './pages/Done.jsx';
+import Track from './pages/Track.jsx';
 import Admin from './pages/admin/Admin.jsx';
 import Absen from './pages/Absen.jsx';
 
@@ -18,6 +19,7 @@ export default function App() {
       <Route path="/checkout" element={<Checkout />} />
       <Route path="/payment/:id" element={<Payment />} />
       <Route path="/selesai" element={<Done />} />
+      <Route path="/pesanan" element={<Track />} />
       <Route path="/admin/*" element={<Admin />} />
       <Route path="/absen" element={<Absen />} />
       <Route path="*" element={<Navigate to="/" replace />} />

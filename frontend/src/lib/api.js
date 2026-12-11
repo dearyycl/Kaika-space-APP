@@ -111,6 +111,8 @@ export const api = {
   checkVoucher: (code, subtotal) => request('/vouchers/check', { method: 'POST', body: { code, subtotal } }),
   createQris: (payload) => request('/payments/qris', { method: 'POST', body: payload }),
   getPayment: (id) => request(`/payments/${id}`),
+  // Pantau pesanan pelanggan: kode pantau acak (maks. 10), mengembalikan { data, missing }
+  trackOrders: (codes) => request(`/track?codes=${encodeURIComponent(codes.join(','))}`),
 
   login: (password, role = 'cashier') =>
     request('/admin/login', { method: 'POST', body: { password, role } }),

@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { api } from '../lib/api.js';
 import { expiryDeadline, formatCountdown, formatRupiah } from '../lib/format.js';
 import { useCart } from '../context/CartContext.jsx';
+import { activateTracked, loadTracking, trackNewOrder } from '../lib/tracking.js';
 
 const POLL_MS = 3000;
 
@@ -60,7 +61,15 @@ export default function Payment() {
           doneRef.current = true;
           setPhase('paid');
           dispatch({ type: 'RESET' });
-          navigate('/selesai', { replace: true, state: { order: { id: s.order_id, order_number: s.order_number, status: 'paid' } } });
+          // Lunas -> jadikan pesanan aktif di daftar pantauan lalu buka halaman Pantau Pesanan
+          const code = session?.tracking_code || loadTracking().items.find((i) => String(i.sessionId) === String(id))?.code;
+          if (code) {
+            if (session?.tracking_code) trackNewOrder({ code, sessionId: session.id });
+            else activateTracked(code);
+            navigate('/pesanan', { replace: true });
+          } else {
+            navigate('/selesai', { replace: true, state: { order: { id: s.order_id, order_number: s.order_number, status: 'paid' } } });
+          }
         } else if (s.status === 'expired' || s.status === 'failed') {
           finishExpired();
         }

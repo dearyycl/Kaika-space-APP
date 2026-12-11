@@ -33,6 +33,8 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('/payments/qris', [PaymentController::class, 'createQris']);
 });
 Route::post('/vouchers/check', [VoucherController::class, 'check'])->middleware('throttle:30,1');
+// Pantau pesanan pelanggan: akses memakai kode pantau acak (bukan id order)
+Route::get('/track', [\App\Http\Controllers\OrderTrackingController::class, 'index'])->middleware('throttle:120,1');
 Route::get('/payments/{session}', [PaymentController::class, 'show'])->middleware('throttle:120,1');
 Route::post('/payments/{session}/simulate-paid', [PaymentController::class, 'simulatePaid']);
 // Portal absen karyawan (dibuka dari HP masing-masing; wajib PIN + foto, dibatasi laju)
